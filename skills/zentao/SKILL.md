@@ -47,7 +47,7 @@ metadata:
 | **个人工作台** | `zentao my` | 查看当前登录用户的各类待办事项与流水 | `task`, `bug`, `story`, `todo`, `project`, `dynamic` |
 | **待办事项** | `zentao todo` | 个人日程待办全生命周期管理 | `list`, `view`, `create`, `edit`, `start`, `finish`, `close`, `activate`, `assign`, `delete` |
 | **迭代/执行** | `zentao execution`<br>*(别名: `iter`, `sprint`, `iteration`, `exec`)* | 敏捷迭代/阶段全生命周期与关联数据管理 | `list`, `view`, `params`, `create`, `edit`, `start`, `suspend`, `activate`, `close`, `delete`, `task`, `story`, `bug` |
-| **任务** | `zentao task` | 项目/执行下的开发与测试任务流转 | `list`, `view`, `params`, `create`, `edit`, `start`, `pause`, `restart`, `finish`, `close`, `cancel`, `activate`, `assign`, `delete` |
+| **任务** | `zentao task` | 项目/执行下的开发与测试任务流转 | `list`, `view`, `params`, `create`, `edit`, `start`, `pause`, `restart`, `finish`, `repair-times`, `close`, `cancel`, `activate`, `assign`, `delete`, `restore` |
 | **缺陷** | `zentao bug` | 产品缺陷提交、流转与闭环 | `list`, `view`, `params`, `create`, `edit`, `resolve`, `close`, `activate`, `confirm`, `assign`, `delete` |
 | **需求** | `zentao story` | 敏捷需求/用户故事全生命周期管理 | `list`, `view`, `params`, `create`, `edit`, `review`, `change`, `close`, `activate`, `assign`, `delete` |
 | **项目** | `zentao project` | 敏捷项目集与项目定义管理 | `list`, `view`, `params`, `create`, `edit`, `start`, `suspend`, `activate`, `close`, `delete` |
@@ -87,4 +87,9 @@ zentao my story --type assignedTo -o json    # 指派给我的需求
 1. **结构化输出**：供 Agent 处理时，**始终附加 `-o json`**。
 2. **会话与免密**：凭据保存于系统 Keyring，Session 自动透明续期，业务命令**严禁重复传递 `--account` / `--password`**。
 3. **分页控制**：默认返回 100 条。拉取全量传递 `--limit all`；分页传递 `--page <页码> --limit <条数>`。
-4. **遇到参数疑问**：遇到不确定的参数名或枚举值时，第一步执行 `zentao <command> [subcommand] --help`，按帮助输出调整传参。
+4. **任务命令特性**：
+   - `task list -o json` 的 `data.tasks` 已统一为数组并默认过滤回收站任务（`--include-deleted` 保留），支持 `--assigned-to <account>` 筛选。
+   - `task view --id <id>` 自动兜底 REST 接口；加 `--with-actions` 可返回字段级变更历史 `actions[]`。
+   - `task create` 的 `--project` 支持传迭代 ID 或项目 ID（自动解析唯一进行中迭代），并直接返回 `data.task.id`；`task edit` 会自动回填未传字段并回补被重置的完成时间；批量修正历史完成时间使用 `zentao task repair-times`。
+   - 生命周期写操作默认写后回读校验，若服务端静音未生效会返回非零退出码（`--no-verify` 关闭）。
+5. **遇到参数疑问**：遇到不确定的参数名或枚举值时，第一步执行 `zentao <command> [subcommand] --help`，按帮助输出调整传参。
