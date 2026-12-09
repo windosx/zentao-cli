@@ -272,7 +272,7 @@ func listProjectExecutions(ctx context.Context, projectID string) ([]executionBr
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, nil
+		return nil, err
 	}
 	if data, ok := payload["data"].(map[string]any); ok {
 		payload = data
@@ -577,7 +577,7 @@ func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) (json.Ra
 	}
 
 	var wrapper map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &wrapper); err != nil {
+	if json.Unmarshal(raw, &wrapper) != nil {
 		return raw, nil
 	}
 
@@ -601,7 +601,7 @@ func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) (json.Ra
 	}
 
 	var asMap map[string]any
-	if err := json.Unmarshal(tasksRaw, &asMap); err != nil {
+	if json.Unmarshal(tasksRaw, &asMap) != nil {
 		return raw, nil
 	}
 
@@ -658,7 +658,7 @@ func filterTasksByAssignedTo(raw json.RawMessage, account string) (json.RawMessa
 		return raw, nil
 	}
 	var wrapper map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &wrapper); err != nil {
+	if json.Unmarshal(raw, &wrapper) != nil {
 		return raw, nil
 	}
 	tasksRaw, ok := wrapper["tasks"]
@@ -666,7 +666,7 @@ func filterTasksByAssignedTo(raw json.RawMessage, account string) (json.RawMessa
 		return raw, nil
 	}
 	var tasks []any
-	if err := json.Unmarshal(tasksRaw, &tasks); err != nil {
+	if json.Unmarshal(tasksRaw, &tasks) != nil {
 		return raw, nil
 	}
 	filtered := make([]any, 0, len(tasks))

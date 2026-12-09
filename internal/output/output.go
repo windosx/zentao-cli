@@ -213,7 +213,7 @@ func calculateMeta(data any, notes []string) *Meta {
 // printNotes writes side-channel notes to stderr so stdout stays parseable.
 func (p *Printer) printNotes() {
 	for _, note := range p.Notes {
-		fmt.Fprintf(p.Err, "note: %s\n", note)
+		_, _ = fmt.Fprintf(p.Err, "note: %s\n", note)
 	}
 }
 
