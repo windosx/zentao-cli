@@ -64,10 +64,7 @@ func TestNormalizeTaskListPayloadArrayPassthrough(t *testing.T) {
 }
 
 func TestNormalizeTaskListPayloadBareArray(t *testing.T) {
-	out, err := normalizeTaskListPayload(json.RawMessage(`[{"id":1,"deleted":"0"},{"id":2,"deleted":"1"}]`), false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	out := normalizeTaskListPayload(json.RawMessage(`[{"id":1,"deleted":"0"},{"id":2,"deleted":"1"}]`), false)
 	var got struct {
 		Tasks []any `json:"tasks"`
 		Count int   `json:"count"`
@@ -192,19 +189,13 @@ func normalizeTaskListPayloadForTest(raw []byte, includeDeleted bool) ([]byte, e
 	saved := printer
 	printer = nil
 	defer func() { printer = saved }()
-	out, err := normalizeTaskListPayload(raw, includeDeleted)
-	if out == nil {
-		return nil, err
-	}
-	return out, err
+	out := normalizeTaskListPayload(raw, includeDeleted)
+	return out, nil
 }
 
 func TestFilterTasksByAssignedTo(t *testing.T) {
 	raw := json.RawMessage(`{"tasks":[{"id":1,"assignedTo":{"id":1,"account":"huanghao","realname":"黄浩"}},{"id":2,"assignedTo":"huanghao"},{"id":3,"assignedTo":{"id":2,"account":"other","realname":"Other"}}],"count":3}`)
-	out, err := filterTasksByAssignedTo(raw, "huanghao")
-	if err != nil {
-		t.Fatalf("filterTasksByAssignedTo: %v", err)
-	}
+	out := filterTasksByAssignedTo(raw, "huanghao")
 	var got struct {
 		Tasks []struct {
 			ID int `json:"id"`

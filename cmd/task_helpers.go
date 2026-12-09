@@ -567,18 +567,18 @@ func findCreatedTask(ctx context.Context, executionID, name string) *zentao.Task
 // `deleted: "0"` strings, which forces every caller through
 // `to_entries | map(.value)` and turns a plain truthiness test into a silent
 // no-op filter.
-func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) (json.RawMessage, error) {
+func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) json.RawMessage {
 	if len(raw) == 0 {
-		return raw, nil
+		return raw
 	}
 	var direct []any
 	if err := json.Unmarshal(raw, &direct); err == nil {
-		return mustMarshal(map[string]any{"tasks": filterDeletedTasks(direct, includeDeleted), "count": len(filterDeletedTasks(direct, includeDeleted))}), nil
+		return mustMarshal(map[string]any{"tasks": filterDeletedTasks(direct, includeDeleted), "count": len(filterDeletedTasks(direct, includeDeleted))})
 	}
 
 	var wrapper map[string]json.RawMessage
 	if json.Unmarshal(raw, &wrapper) != nil {
-		return raw, nil
+		return raw
 	}
 
 	tasksRaw, ok := wrapper["tasks"]
@@ -589,7 +589,7 @@ func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) (json.Ra
 		tasksRaw, ok = wrapper["executionStats"]
 	}
 	if !ok {
-		return raw, nil
+		return raw
 	}
 
 	var asArray []any
@@ -597,12 +597,12 @@ func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) (json.Ra
 		if _, hasCount := wrapper["count"]; !hasCount {
 			wrapper["count"] = mustMarshal(len(asArray))
 		}
-		return mustMarshal(wrapper), nil
+		return mustMarshal(wrapper)
 	}
 
 	var asMap map[string]any
 	if json.Unmarshal(tasksRaw, &asMap) != nil {
-		return raw, nil
+		return raw
 	}
 
 	tasks := make([]any, 0, len(asMap))
@@ -617,7 +617,7 @@ func normalizeTaskListPayload(raw json.RawMessage, includeDeleted bool) (json.Ra
 	sortTasksByIDDesc(tasks)
 	wrapper["tasks"] = mustMarshal(tasks)
 	wrapper["count"] = mustMarshal(len(tasks))
-	return mustMarshal(wrapper), nil
+	return mustMarshal(wrapper)
 }
 
 func filterDeletedTasks(tasks []any, includeDeleted bool) []any {
@@ -652,22 +652,22 @@ func mustMarshal(v any) json.RawMessage {
 	return out
 }
 
-func filterTasksByAssignedTo(raw json.RawMessage, account string) (json.RawMessage, error) {
+func filterTasksByAssignedTo(raw json.RawMessage, account string) json.RawMessage {
 	account = strings.TrimSpace(account)
 	if account == "" || len(raw) == 0 {
-		return raw, nil
+		return raw
 	}
 	var wrapper map[string]json.RawMessage
 	if json.Unmarshal(raw, &wrapper) != nil {
-		return raw, nil
+		return raw
 	}
 	tasksRaw, ok := wrapper["tasks"]
 	if !ok {
-		return raw, nil
+		return raw
 	}
 	var tasks []any
 	if json.Unmarshal(tasksRaw, &tasks) != nil {
-		return raw, nil
+		return raw
 	}
 	filtered := make([]any, 0, len(tasks))
 	for _, t := range tasks {
@@ -681,7 +681,7 @@ func filterTasksByAssignedTo(raw json.RawMessage, account string) (json.RawMessa
 	}
 	wrapper["tasks"] = mustMarshal(filtered)
 	wrapper["count"] = mustMarshal(len(filtered))
-	return mustMarshal(wrapper), nil
+	return mustMarshal(wrapper)
 }
 
 func taskAssignedAccount(v any) string {

@@ -88,15 +88,9 @@ var taskListCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		normalized, err := normalizeTaskListPayload(data, taskIncludeDeleted)
-		if err != nil {
-			return err
-		}
+		normalized := normalizeTaskListPayload(data, taskIncludeDeleted)
 		if taskAssignedTo != "" {
-			normalized, err = filterTasksByAssignedTo(normalized, taskAssignedTo)
-			if err != nil {
-				return err
-			}
+			normalized = filterTasksByAssignedTo(normalized, taskAssignedTo)
 		}
 		return printer.Success(normalized)
 	},
