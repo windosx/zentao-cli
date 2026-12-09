@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // ErrorKind classifies ZenTao API errors so callers can react structurally
@@ -64,7 +65,13 @@ func IsAuthError(err error) bool {
 		if e.Kind == KindAuth {
 			return true
 		}
-		return e.HTTPStatus == http.StatusUnauthorized
+		if e.HTTPStatus == http.StatusUnauthorized {
+			return true
+		}
+		// ZenTao answers an expired session in several shapes — HTTP 401 plus
+		// {"error":"Unauthorized"}, and HTTP 200 with Chinese 「登录已超时」 text.
+		// Session refresh must trigger on all of them.
+		return isUnauthenticatedError(e.Message) || strings.Contains(e.Message, `{"error":"Unauthorized"}`)
 	}
 	return false
 }

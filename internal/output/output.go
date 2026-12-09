@@ -50,7 +50,8 @@ type Response struct {
 
 // Meta describes collection or pagination metadata.
 type Meta struct {
-	Count int `json:"count,omitempty" yaml:"count,omitempty"`
+	Count int      `json:"count,omitempty" yaml:"count,omitempty"`
+	Notes []string `json:"notes,omitempty" yaml:"notes,omitempty"`
 }
 
 // ErrorInfo describes error details for machine and human consumption.
@@ -66,6 +67,11 @@ type Printer struct {
 	Out    io.Writer
 	Err    io.Writer
 	Format Format
+
+	// Notes carry side-channel explanations of what the CLI decided on the
+	// user's behalf (e.g. a project ID resolved to an execution ID). They are
+	// rendered as meta.notes in JSON/YAML and as stderr lines in text output.
+	Notes []string
 }
 
 // New creates a Printer with default stdout/stderr and normalized format.
@@ -93,17 +99,32 @@ func New(format string) *Printer {
 
 // Success prints a successful response in the configured format.
 func (p *Printer) Success(data any) error {
-	normalizedData := normalizeData(data)
+	return p.successWith(data, "")
+}
+
+// SuccessEntity prints a successful response, unwrapping the entity stored
+// under entityKey (e.g. "task") instead of guessing which nested object the
+// caller wanted. ZenTao payloads routinely carry sibling context objects — a
+// task view also embeds its execution — so commands that operate on one object
+// must name it explicitly.
+func (p *Printer) SuccessEntity(data any, entityKey string) error {
+	return p.successWith(data, entityKey)
+}
+
+func (p *Printer) successWith(data any, entityKey string) error {
+	normalizedData := normalizeData(data, entityKey)
+	notes := p.Notes
 
 	switch p.Format {
 	case FormatRawJSON:
+		p.printNotes()
 		return p.printRawJSON(normalizedData)
 	case FormatYAML:
 		resp := Response{
 			OK:      true,
 			Outcome: "success",
 			Data:    normalizedData,
-			Meta:    calculateMeta(normalizedData),
+			Meta:    calculateMeta(normalizedData, notes),
 		}
 		var buf bytes.Buffer
 		encoder := yaml.NewEncoder(&buf)
@@ -114,8 +135,10 @@ func (p *Printer) Success(data any) error {
 		_, err := fmt.Fprint(p.Out, buf.String())
 		return err
 	case FormatTable:
+		p.printNotes()
 		return p.printTable(normalizedData)
 	case FormatText:
+		p.printNotes()
 		return p.printText(normalizedData)
 	case FormatJSON:
 		fallthrough
@@ -124,7 +147,7 @@ func (p *Printer) Success(data any) error {
 			OK:      true,
 			Outcome: "success",
 			Data:    normalizedData,
-			Meta:    calculateMeta(normalizedData),
+			Meta:    calculateMeta(normalizedData, notes),
 		}
 		encoded, err := json.MarshalIndent(resp, "", "  ")
 		if err != nil {
@@ -173,12 +196,25 @@ func (p *Printer) Fail(code int, category, message string, details any) {
 	}
 }
 
-func calculateMeta(data any) *Meta {
-	items, exists := extractCollection(data)
-	if exists {
-		return &Meta{Count: len(items)}
+func calculateMeta(data any, notes []string) *Meta {
+	var meta *Meta
+	if items, exists := extractCollection(data); exists {
+		meta = &Meta{Count: len(items)}
 	}
-	return nil
+	if len(notes) > 0 {
+		if meta == nil {
+			meta = &Meta{}
+		}
+		meta.Notes = notes
+	}
+	return meta
+}
+
+// printNotes writes side-channel notes to stderr so stdout stays parseable.
+func (p *Printer) printNotes() {
+	for _, note := range p.Notes {
+		fmt.Fprintf(p.Err, "note: %s\n", note)
+	}
 }
 
 func (p *Printer) printRawJSON(data any) error {
@@ -528,20 +564,31 @@ func maxInt(a, b int) int {
 	return b
 }
 
-func normalizeData(data any) any {
+func normalizeData(data any, entityKey string) any {
 	if raw, ok := data.(json.RawMessage); ok {
 		var parsed any
 		if err := json.Unmarshal(raw, &parsed); err == nil {
-			return unwrapSingleEntity(parsed)
+			return unwrapSingleEntity(parsed, entityKey)
 		}
 		return string(raw)
 	}
-	return unwrapSingleEntity(data)
+	return unwrapSingleEntity(data, entityKey)
 }
 
-func unwrapSingleEntity(data any) any {
+func unwrapSingleEntity(data any, entityKey string) any {
 	m, ok := data.(map[string]any)
 	if !ok {
+		return data
+	}
+
+	// An explicit request wins over any heuristic: commands that operate on a
+	// single object name the entity they want.
+	if entityKey != "" {
+		if v, exists := m[entityKey]; exists {
+			if vMap, isMap := v.(map[string]any); isMap {
+				return vMap
+			}
+		}
 		return data
 	}
 
